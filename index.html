@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Цифровая картинка с переливом</title>
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #000;
+    overflow: hidden;
+  }
+  canvas {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+
+let W, H, cols, rows, fontSize = 14;
+let chars = [];
+let time = 0;
+
+// символы: цифры + немного букв для «матрицы»
+const symbols = "0123456789";
+
+function resize() {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+
+  cols = Math.floor(W / fontSize);
+  rows = Math.floor(H / fontSize);
+
+  chars = [];
+  for (let y = 0; y < rows; y++) {
+    const row = [];
+    for (let x = 0; x < cols; x++) {
+      row.push(symbols[Math.floor(Math.random() * symbols.length)]);
+    }
+    chars.push(row);
+  }
+}
+window.addEventListener('resize', resize);
+resize();
+
+// «картинка» — задаём форму через функцию.
+// Здесь — сердце. Можно заменить на любую форму/букву.
+function shape(x, y) {
+  // x, y в диапазоне примерно -1..1
+  const hx = x, hy = -y;
+  const a = hx*hx + hy*hy - 0.6;
+  return a*a*a - hx*hx*hy*hy*hy < 0; // сердце
+}
+
+function draw() {
+  time += 0.05;
+
+  // лёгкий «шлейф» вместо полной очистки — эффект переливания
+  ctx.fillStyle = "rgba(0, 0, 0, 0.18)";
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.font = fontSize + "px monospace";
+  ctx.textBaseline = "top";
+
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < cols; x++) {
+      // координаты в -1..1
+      const nx = (x / cols) * 2 - 1;
+      const ny = (y / rows) * 2 - 1;
+
+      // «перелив»: волны, которые двигают форму и цвет
+      const wave = Math.sin(time + nx * 4 + ny * 3) * 0.08;
+      const inShape = shape(nx + wave, ny + wave * 0.6);
+
+      // случайно меняем символы
+      if (Math.random() < 0.08) {
+        chars[y][x] = symbols[Math.floor(Math.random() * symbols.length)];
+      }
+
+      // цвет: перелив оттенков (hue крутится во времени и пространстве)
+      const hue = (time * 30 + nx * 120 + ny * 80) % 360;
+
+      if (inShape) {
+        ctx.fillStyle = `hsl(${hue}, 100%, 65%)`;
+        ctx.globalAlpha = 0.95;
+      } else {
+        // фон — редкие тусклые цифры
+        if (Math.random() < 0.02) {
+          ctx.fillStyle = `hsl(${hue}, 100%, 25%)`;
+          ctx.globalAlpha = 0.5;
+        } else {
+          continue;
+        }
+      }
+
+      ctx.fillText(chars[y][x], x * fontSize, y * fontSize);
+    }
+  }
+  ctx.globalAlpha = 1;
+
+  requestAnimationFrame(draw);
+}
+draw();
+</script>
+</body>
+</html>
